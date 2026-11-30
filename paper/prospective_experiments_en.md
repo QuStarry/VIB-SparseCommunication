@@ -1,6 +1,6 @@
 # Prospective Sparse Communication Experiments
 
-Zhanxiang Qu, Independent Researcher. ORCID: 0009-0000-0137-9751. Date: 2026-10-28.
+Zhanxiang Qu, E-surfing Digital Life Technology Co., Ltd. (Shanghai 200072). ORCID: 0009-0000-0137-9751. Date: 2026-10-28.
 
 This supplement does not replace the bilingual manuscript's historical main tables. Cohorts are reported separately, not pooled into a retrospectively declared confirmatory sample.
 

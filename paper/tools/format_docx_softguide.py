@@ -1,23 +1,18 @@
-"""将投稿稿 .docx 按《软件导刊》通行排版规范套版。
+"""按《软件学报》官网2025年版样例整理 Pandoc Word 稿。
 
-规范要点（未在官方公开页面硬性给定的项，采用中文科技期刊通行值）:
-- 正文：中文宋体、西文/数字 Times New Roman，五号(10.5pt)，行距固定 17 磅，
-  首行缩进 2 字符，两端对齐。
-- 标题：一级(文档标题)黑体三号(16pt)居中；二级(章)黑体小四(12pt)左顶格；
-  三级(节)黑体五号(10.5pt)左顶格。
-- 图题/表题：小五(9pt)宋体居中。
-- 参考文献：小五(9pt)宋体，悬挂缩进。
-- 表格：三线表（顶线/底线 1.5 磅，表头下横线 0.75 磅，无竖线、无内横线）。
+样例来源：官网 /uploadfile/news_images/jos/2026-04-02/软件学报排版样例2025年版.doc。
+页面184.15x260mm；正文9pt，英文摘要与参考文献7.5pt。
+不复制样例的出版年份、DOI、收稿日期等尚未分配的出版信息。
 
 用法: python3 paper/tools/format_docx_softguide.py <in.docx> [out.docx]
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
 from docx import Document
-from docx.enum.section import WD_SECTION  # noqa: F401
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import OxmlElement
@@ -28,11 +23,11 @@ CN_SONG = "宋体"
 CN_HEI = "黑体"
 EN_FONT = "Times New Roman"
 
-BODY_PT = 10.5      # 五号
-SMALL_PT = 9.0      # 小五
-H2_PT = 12.0        # 小四
-TITLE_PT = 16.0     # 三号
-LINE_PT = 17.0      # 固定行距
+BODY_PT = 9.0
+SMALL_PT = 7.5
+H2_PT = 10.5
+TITLE_PT = 14.0
+LINE_PT = 14.25
 
 
 def _set_rfonts(rpr, en: str, cn: str) -> None:
@@ -44,6 +39,8 @@ def _set_rfonts(rpr, en: str, cn: str) -> None:
     rfonts.set(qn("w:hAnsi"), en)
     rfonts.set(qn("w:eastAsia"), cn)
     rfonts.set(qn("w:cs"), en)
+    for attribute in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+        rfonts.attrib.pop(qn(f"w:{attribute}"), None)
 
 
 def set_doc_defaults(doc: Document) -> None:
@@ -62,6 +59,9 @@ def style_font(style, en: str, cn: str, size_pt: float, bold: bool | None = None
     if bold is not None:
         style.font.bold = bold
     style.font.size = Pt(size_pt)
+    color = rpr.find(qn("w:color"))
+    if color is not None:
+        rpr.remove(color)
 
 
 def exact_line(p, pts: float) -> None:
@@ -125,11 +125,19 @@ def ref_paragraph(p) -> None:
     pf.space_after = Pt(0)
     pf.left_indent = Pt(2 * SMALL_PT)
     pf.first_line_indent = Pt(-2 * SMALL_PT)
-    exact_line(p, SMALL_PT * 1.5)
+    exact_line(p, 13.0)
     for run in p.runs:
         rpr = run._r.get_or_add_rPr()
         _set_rfonts(rpr, EN_FONT, CN_SONG)
         run.font.size = Pt(SMALL_PT)
+
+
+def is_standalone_bold(p, text: str) -> bool:
+    """整段为粗体的独立短行（如英文题名、算法题名），应居中显示。"""
+    if not (0 < len(text) <= 200):
+        return False
+    runs = [r for r in p.runs if r.text.strip()]
+    return bool(runs) and all(r.bold is True for r in runs)
 
 
 def set_cell_borders(cell, *, top: bool = False, bottom: bool = False,
@@ -155,11 +163,21 @@ def set_cell_borders(cell, *, top: bool = False, bottom: bool = False,
 
 
 def three_line_table(table) -> None:
+    table.autofit = False
+    width = Cm(15.515) // len(table.columns)
+    for column in table.columns:
+        column.width = width
     nrows = len(table.rows)
     for r, row in enumerate(table.rows):
         is_first = r == 0
         is_last = r == nrows - 1
+        trpr = row._tr.get_or_add_trPr()
+        if is_first and trpr.find(qn("w:tblHeader")) is None:
+            trpr.append(OxmlElement("w:tblHeader"))
+        if trpr.find(qn("w:cantSplit")) is None:
+            trpr.append(OxmlElement("w:cantSplit"))
         for cell in row.cells:
+            cell.width = width
             # 顶线（首行顶）、表头下横线（首行底，细）、底线（末行底，粗）
             set_cell_borders(
                 cell,
@@ -174,30 +192,38 @@ def three_line_table(table) -> None:
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(0)
                 clear_indent(p)
+                exact_line(p, 12.0)
+                p.paragraph_format.keep_with_next = nrows <= 4 and not is_last
                 for run in p.runs:
                     rpr = run._r.get_or_add_rPr()
                     _set_rfonts(rpr, EN_FONT, CN_SONG)
-                    run.font.size = Pt(SMALL_PT)
+                    run.font.size = Pt(BODY_PT)
                     if is_first:
                         run.font.bold = True
 
 
-def main() -> None:
-    if len(sys.argv) < 2:
-        raise SystemExit("用法: format_docx_softguide.py <in.docx> [out.docx]")
-    src = Path(sys.argv[1])
-    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else src
-
-    doc = Document(str(src))
-
-    # 页面：A4 + 2.5cm 页边距
+def format_document(doc: Document) -> None:
+    """应用期刊样例版式，保留公式和图片的原始内容。"""
     for section in doc.sections:
-        section.page_width = Cm(21.0)
-        section.page_height = Cm(29.7)
-        section.top_margin = Cm(2.5)
-        section.bottom_margin = Cm(2.5)
-        section.left_margin = Cm(2.5)
-        section.right_margin = Cm(2.5)
+        section.page_width = Cm(18.415)
+        section.page_height = Cm(26.0)
+        section.top_margin = Cm(1.4)
+        section.bottom_margin = Cm(2.2)
+        section.left_margin = Cm(1.45)
+        section.right_margin = Cm(1.45)
+        section.header_distance = Cm(1.0)
+        section.footer_distance = Cm(1.0)
+        section.different_first_page_header_footer = True
+        header = section.header.paragraphs[0]
+        header.text = "屈占祥：多智能体大语言模型消息门控的时机与收益"
+        centered_paragraph(header, SMALL_PT)
+        for footer in (section.footer, section.first_page_footer):
+            paragraph = footer.paragraphs[0]
+            paragraph.clear()
+            field = OxmlElement("w:fldSimple")
+            field.set(qn("w:instr"), "PAGE")
+            paragraph._p.append(field)
+            centered_paragraph(paragraph, SMALL_PT)
 
     set_doc_defaults(doc)
 
@@ -213,11 +239,41 @@ def main() -> None:
     if "Heading 3" in [s.name for s in doc.styles]:
         style_font(doc.styles["Heading 3"], EN_FONT, CN_HEI, BODY_PT, bold=True)
 
-    # 段落级覆盖
-    for p in doc.paragraphs:
+    # 表题在表前；将旧 Markdown 中表后的独立表题移到其对应表前。
+    for p in list(doc.paragraphs):
+        previous = p._p.getprevious()
+        following = p._p.getnext()
+        if (re.match(r"^表\s*\d", p.text)
+                and previous is not None and previous.tag == qn("w:tbl")
+                and (following is None or following.tag != qn("w:tbl"))):
+            previous.addprevious(p._p)
+
+    for p in list(doc.paragraphs):
         text = p.text.strip()
         name = p.style.name
-        if name == "Heading 1":
+        if not text and (p._p.xpath("./w:pPr/w:pBdr")
+                         or p._p.xpath(".//w:pict")):
+            p._p.getparent().remove(p._p)
+            continue
+        if text in {"摘要", "Abstract"} and name == "Heading 2":
+            if text == "摘要":
+                following = p._p.getnext()
+                if following is not None and following.tag == qn("w:p"):
+                    from docx.text.paragraph import Paragraph
+                    following_paragraph = Paragraph(following, p._parent)
+                    following_paragraph.text = "摘  要：" + following_paragraph.text
+            p._p.getparent().remove(p._p)
+            continue
+        if p._p.xpath(".//w:drawing | .//m:oMath | .//m:oMathPara"):
+            # 图片与多行公式不可使用固定行高，否则 Word 会裁切内容。
+            clear_indent(p)
+            p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.space_before = Pt(4)
+            p.paragraph_format.space_after = Pt(4)
+            p.paragraph_format.keep_together = True
+            p.paragraph_format.keep_with_next = bool(p._p.xpath(".//w:drawing"))
+        elif name == "Heading 1":
             centered_paragraph(p, TITLE_PT, bold=True, cn=CN_HEI)
             p.paragraph_format.space_before = Pt(6)
             p.paragraph_format.space_after = Pt(12)
@@ -247,11 +303,29 @@ def main() -> None:
             p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
             clear_indent(p)
         elif name == "Image Caption":
-            centered_paragraph(p, SMALL_PT)
-        elif text.startswith("作者：") or text.startswith("中图分类号"):
             centered_paragraph(p, BODY_PT)
+        elif text.startswith("作者："):
+            centered_paragraph(p, 12.0)
+        elif text.startswith("天翼数字生活") or text.startswith("通讯作者："):
+            body_paragraph(p, 8.0, indent=False)
+        elif text.startswith("(E-surfing"):
+            body_paragraph(p, SMALL_PT, indent=False)
+        elif text == "QU Zhanxiang":
+            body_paragraph(p, BODY_PT, indent=False)
+        elif text.startswith("Message Gating for"):
+            body_paragraph(p, 10.5, indent=False)
+            p.paragraph_format.keep_with_next = True
+        elif text.startswith(("Abstract:", "Key words:")):
+            body_paragraph(p, SMALL_PT, indent=False)
+            exact_line(p, 11.7)
+        elif text.startswith(("摘  要：", "关键词：", "中图分类号")):
+            body_paragraph(p, BODY_PT, indent=False)
         elif text[:1] == "表" and any(ch.isdigit() for ch in text[:6]):
-            centered_paragraph(p, SMALL_PT)
+            centered_paragraph(p, BODY_PT)
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_together = True
+        elif is_standalone_bold(p, text):
+            centered_paragraph(p, BODY_PT, bold=True, cn=CN_HEI)
         elif len(text) > 2 and text.startswith("[") and text[1].isdigit():
             ref_paragraph(p)
         else:
@@ -260,6 +334,24 @@ def main() -> None:
     for table in doc.tables:
         three_line_table(table)
 
+    max_width = Cm(15.515)
+    for shape in doc.inline_shapes:
+        if shape.width > max_width:
+            shape.height = round(shape.height * max_width / shape.width)
+            shape.width = max_width
+
+    for name in ("Footnote Text", "footnote text"):
+        if name in doc.styles:
+            style_font(doc.styles[name], EN_FONT, CN_SONG, SMALL_PT)
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        raise SystemExit("用法: format_docx_softguide.py <in.docx> [out.docx]")
+    src = Path(sys.argv[1])
+    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else src
+    doc = Document(str(src))
+    format_document(doc)
     doc.save(str(dst))
     print(f"saved: {dst}")
 

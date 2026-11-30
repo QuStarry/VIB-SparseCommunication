@@ -269,3 +269,32 @@ def test_gating_rejects_duplicate_task_ids(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="task"):
         module.render_table6_gating(sweep, tmp_path)
+
+
+def test_pre_generation_captions_preserve_statistical_limits():
+    module = load_module("export_scheduling_limits", "scripts/export_latex_tables.py")
+    summary = {
+        "config": {"model": "test-model", "limit": 3},
+        "summary": {
+            condition: {
+                "n": 3, "accuracy_pct": 100, "messages": 12,
+                "prompt_tokens": 100, "total_tokens": 120,
+            }
+            for condition in module.PRE_GEN_CONDITIONS
+        },
+        "comparisons": {
+            contrast: {
+                "accuracy_delta_pp": {"mean": 0, "lo": -1, "hi": 1},
+                "reduction_pct": {"total_tokens": 0},
+            }
+            for contrast in module.PRE_GEN_CONTRASTS
+        },
+    }
+    english = module.render_table7_pre_generation(summary)
+    chinese = module.render_table7_pre_generation_chinese(summary)
+    assert "retain the post-generation gate" in english
+    assert "neither non-inferiority nor equivalence" in english
+    assert "保留后置门控" in chinese
+    assert "不能据此确立非劣或等效" in chinese
+    assert "indistinguishable" not in english
+    assert "无处理条件产生显著精度变化" not in chinese

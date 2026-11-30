@@ -10,6 +10,7 @@
 \usepackage{booktabs,multirow,array,makecell}
 \usepackage{amsmath,amssymb,amsfonts,mathtools}
 \usepackage{graphicx}
+\usepackage[section]{placeins}
 \usepackage{natbib}
 \usepackage{hyperref}
 \usepackage{cleveref}
@@ -31,11 +32,11 @@
 \usepackage{ragged2e}
 
 %% ---- Title / authors ----
-\title{An Empirical Study of Message Gating for Multi-Agent LLMs:\\Communication Savings, the Accuracy Ceiling, and Reporting Metrics}
-\author{Zhanxiang Qu\\Independent Researcher\\\texttt{zhanxiangqu@126.com}\\
+\title{Message Gating for Multi-Agent LLMs: Timing and Benefits}
+\author{Zhanxiang Qu\\E-surfing Digital Life Technology Co., Ltd. (Shanghai 200072)\\\texttt{zhanxiangqu@126.com}\\
   \href{https://orcid.org/0009-0000-0137-9751}{ORCID: 0009-0000-0137-9751}}
 \date{}
-\hypersetup{pdfauthor={Zhanxiang Qu},pdftitle={An Empirical Study of Message Gating for Multi-Agent LLMs}}
+\hypersetup{pdfauthor={Zhanxiang Qu},pdftitle={Message Gating for Multi-Agent LLMs: Timing and Benefits}}
 
 %% ---- Utility math ----
 \newcommand{\VIB}{\text{VIB}}
@@ -52,7 +53,16 @@
 %% 0. Abstract
 %% ================================================================
 \begin{abstract}
-Do LLM teams need to broadcast every candidate message, and does effective gating require a complex selection rule? We build a unified empirical evaluation framework and, motivated by the information-bottleneck principle, implement a deterministic lightweight gate, VIB-Sparse, as the complex-gate representative under evaluation, on HumanEval ($n=164$), GSM8K ($n=1319$), and MATH ($n=5000$). Relative to full communication, VIB-Sparse reduces broadcast messages by $21.14\%$ on HumanEval and $30.49\%$ on GSM8K, with observed accuracy differences of $-1.83$ and $-0.08$ percentage points. MATH has a $-0.92$-point difference for $25.59\%$ message reduction under a conservative whole-answer matcher, not a complete semantic oracle. GSM8K and MATH record only $4.96\%$ and $4.42\%$ fewer total tokens; refreshed HumanEval outputs inherit old counters and lack complete cost evidence. Two main conclusions follow. First, message count, input tokens, and full cost do not move in step, so using message count as a proxy for communication savings systematically overstates the economic value of gating. Second, because candidate generation cost is already incurred before gating, post-generation gating has a structural accuracy ceiling: it mainly saves communication rather than improving accuracy. Moving the gate before candidate generation scales total-token savings from $4.01\%$ to $41.38\%$ on $300$ GSM8K training tasks while keeping paired accuracy differences within $\pm1$ pp; but under a matched budget, coverage-based scheduling and a count-matched random control are indistinguishable, so the saving comes from skipping before generation rather than from choosing which message to keep. Historical MBPP ($n=257$) is isolated as oracle-only evidence because reference tests informed stopping. Three earlier HumanEval batches retain positive VIB differences after executable re-scoring, but do not establish stable superiority. On a separate $200$-problem GSM8K subset, a cosine-only gate and VIB-Sparse share a $97.00\%$ point estimate at similar message budgets, with a paired interval of $[-2.50,+2.50]$ points. The evidence does not support VIB-specific superiority over simple gates, nor formal equivalence or a deployable discussion-scheduler conclusion.
+Multi-agent large language model systems exchange candidate messages through a shared history, but a lower broadcast count does not necessarily imply a proportional reduction in inference cost. This study examines when a communication decision is made and what benefit can be measured. We evaluate VIB-Sparse, a deterministic embedding-based gate motivated by the information bottleneck, against full communication and simpler controls. The implementation uses goal relevance and history redundancy as heuristics; it neither estimates mutual information nor optimizes a variational bound. Our contribution is an empirical characterization of communication trade-offs and their reporting boundaries, rather than a new information-theoretic guarantee.
+
+On HumanEval with 164 tasks, GSM8K with 1319 tasks, and MATH with 5000 tasks, post-generation gating reduces broadcasts by 21.14\%, 30.49\%, and 25.59\%, respectively. The corresponding accuracy differences from full communication are $-1.83$, $-0.08$, and $-0.92$ percentage points. MATH results use a conservative whole-answer matcher rather than a complete semantic oracle. Recorded total-token reductions on GSM8K and MATH are only 4.96\% and 4.42\%. Refreshed HumanEval outputs inherit historical counters, so their complete inference cost cannot be reconstructed from those counters. On a separate 200-task GSM8K subset, a cosine-threshold gate and VIB-Sparse both achieve 97.00\% accuracy at approximately matched broadcast budgets; their paired difference interval is $[-2.50,+2.50]$ percentage points. This observation does not establish equivalence or a selector-specific advantage.
+
+We further compare five conditions on 300 GSM8K training tasks using explicit stage parameters: full communication, post-generation gating, fixed one-round trimming, count-matched random skipping, and role-coverage scheduling. The last three conditions retain the same post-generation gate and additionally control which roles generate candidates. Relative to full communication, coverage scheduling reduces recorded total tokens by 41.38\%, whereas post-generation gating alone reduces them by 4.01\%. Coverage achieves 94.33\% accuracy versus 94.00\% for full communication, with a paired difference interval of $[-1.00,+1.67]$ percentage points. Its difference from random skipping is also $+0.33$ percentage points with the same interval, while fixed trimming uses fewer tokens. We therefore report observed savings without claiming confirmed non-inferiority, equivalence, or superiority of coverage-based selection. Matching generation counts is not the same as matching token usage or monetary expenditure.
+
+The study also separates original evaluations from local scoring revisions, preserves historical positive HumanEval observations, and isolates reference-assisted MBPP stopping as oracle-only evidence. Fixed-candidate replay, receiver-side controls, and scoring-source audits help identify what each experiment can support without rewriting archived outputs or billing fields. Confidence intervals use tasks as the statistical unit rather than treating repeated model calls as independent samples.
+
+The main implication is a cost-accounting boundary: post-generation filtering cannot recover a candidate's already incurred generation cost, although it can change later context and accuracy. Pre-generation scheduling can avoid those calls, but its selection quality still requires independent testing. The available evidence supports the recorded communication and token trade-offs, not a universal accuracy ceiling or a full monetary-saving guarantee. Independent equal-expenditure comparisons with strong single-agent baselines remain necessary before making broader efficiency claims.
+
 \end{abstract}
 
 %% ================================================================
@@ -78,7 +88,7 @@ We use VIB-Sparse as an information-bottleneck-inspired test policy and compare 
 \subsection{Contributions and main results}
 \textbf{C1.}\, A three-benchmark account of observed accuracy--communication trade-offs, with an additional historical MBPP oracle-only audit. MATH's negative point estimate is conditional on the answer-matching protocol.
 
-\textbf{C2.}\, Matched-message-budget controls on a separate GSM8K subset. A cosine-only gate and VIB have identical accuracy point estimates; random drop is one point lower, with both comparison intervals spanning zero. This limits claims of selector-specific benefit rather than proving the policies equivalent. We also move the gate before generation on $300$ GSM8K training tasks: total-token savings scale from $4.01\%$ to $41.38\%$ at paired accuracy differences within $\pm1$ pp, yet coverage-based scheduling is indistinguishable from a count-matched random control, so the gain comes from skipping before generation rather than from the selection rule.
+\textbf{C2.}\, Controls that distinguish decision timing from selector quality. On a separate 200-task GSM8K subset, cosine gating and VIB have identical accuracy point estimates at similar message counts, without demonstrated equivalence. On 300 GSM8K training tasks, coverage scheduling plus the same post-generation gate reduces total tokens by $41.38\%$ versus $4.01\%$ for post-generation gating alone, both relative to Full. Coverage$-$Full is $+0.33$ pp with a 95\% interval of $[-1.00,+1.67]$; neither non-inferiority nor an advantage over count-matched random skipping is established.
 
 \textbf{C3.}\, An audit of attribution and protocol validity: broadcast reductions exceed recorded token reductions; refreshed HumanEval cost is incomplete; purported zero-temperature runs have caller overrides; and selected MBPP successes broadcast every candidate. Historical positive scores are retained rather than conflated with scoring artifacts.
 
@@ -113,7 +123,7 @@ The log-sum-exp score is
 R\bigl(M; H^{t-1}\bigr) \;=\; \\
 \frac{1}{\sqrt{|H^{t-1}|}}\log\sum_{h \in H^{t-1}} \exp\!\bigl(\cos_{E}(M, h)/\tau\bigr),
 \end{multline}
-with $\cos_E(M,h) := \cos(E(M), E(h))$. The $\sqrt{|H|}$ denominator keeps redundancy sub-linear so long histories do not trivially saturate the gate.
+with $\cos_E(M,h) := \cos(E(M), E(h))$ for nonempty history; empty history gives $R=0$. The denominator moderates history-length dependence without establishing an information-theoretic redundancy measure.
 \item \textbf{Code-diff sensitivity.} For a code-bearing message, $\delta$ is its edit difference from the \emph{last} historical code block using \texttt{SequenceMatcher}. The redundancy multiplier is $\max(0.2,1-1.5\delta)$. This favors larger textual changes but does not establish that an edit is correct or important.
 \item \textbf{Role-adaptive prior.} Optional hand-tuned role weights alter $\beta_t$; the main frozen-history setting disables the math role-weight override. The role-aware ablation is reported separately.
 \item \textbf{Correction and reasoning heuristics.} Recognized code-fix and mathematical-reasoning keywords discount redundancy; recognized Solver/Verifier reasoning can also relax the threshold. Prompt length adds a complexity bonus to $\beta_t$. Keyword detection does not verify whether the proposed correction is valid.
@@ -138,6 +148,9 @@ All VIB runs in \S3 share one setting (no per-dataset tuning): $\beta_0 = 3.2$,
 $\lambda = 0.08$, $\tau = 0.5$ (similarity temperature) and $\gamma = -0.4$, the base of the
 Ada-VIB admission threshold $\tau_{\text{adaptive}}=\max(\tau_{\min},\,\gamma-\alpha\bar{H}(Y))$;
 embedding dim = 384 (all-MiniLM-L6-v2), model frozen, no gradients through router.
+The admission threshold is distinct from model sampling temperature. Without token
+probabilities, $\bar H(Y)$ uses history novelty and lexical diversity, not calibrated
+predictive entropy.
 These override the router's own constructor defaults
 ($\beta_0=2.0$, $\lambda=0.15$, $\tau=0.2$, $\gamma=0.0$). \Cref{app:sensitivity}
 reports the observed one-factor sensitivity on a separate subset, not a guarantee of robustness.
@@ -197,15 +210,37 @@ The headline results use the public \texttt{deepseek-chat} alias, historically a
 \item MATH saves $7676$ of $30000$ broadcasts. Its whole-answer matching interval is below zero on the full set but crosses zero on the reference-expression subset. This is not a demonstrated accuracy-preserving Pareto improvement.
 \end{itemize}
 
-\subsection{Pre-generation scheduling --- moving the gate before candidates exist}
+\subsection{Pre-generation scheduling with post-generation admission}
 
-Every gate above decides \emph{after} candidates have been generated: a rejected message never enters synthesis, but its generation cost has already been paid. That sunk cost is the source of the accuracy ceiling. The one lever left is to move the decision \emph{before} generation, where a skipped role is never invoked and its cost is zero. A pre-generation scheduler may use only evidence visible at decision time (the goal, the already-approved history, the round index, and role names); it may not read reference answers or any hidden signal. We instantiate this on $300$ GSM8K \texttt{train} tasks with model \texttt{deepseek-v4-flash} at temperature $0$ and max steps $2$, running five conditions: Full-Comm (no gate, no schedule; an upper bound), Post-gate (the current method), Fixed trim (trim round 1 only), Random skip (a count-matched control that keeps the same \emph{number} of roles per round as coverage but picks them at random), and Coverage (role-coverage scheduling). \Cref{tab:pre_generation} reports the outcome.
+Post-generation filtering cannot recover a candidate's already incurred cost, but this
+accounting boundary does not impose an accuracy ceiling. We additionally schedule roles
+before generation on 300 GSM8K \texttt{train} tasks with \texttt{deepseek-v4-flash},
+explicit temperature 0 at every stage, at most two rounds, and 256-token caps for agents
+and mathematical synthesis. Full generates and broadcasts all candidates; Post-gate
+generates all candidates before filtering; Fixed trim runs only round 1; Coverage runs
+all roles in round 1 and thereafter selects unrepresented roles plus Solver; Random skip
+computes the coverage rule's keep count on its own visible history and randomly selects
+that many roles. Fixed trim, Coverage, and Random skip all retain the post-generation VIB
+gate. Coverage and Random skip each generated 1200 candidates and skipped 600 calls in
+this batch, but their broadcast counts and tokens differ: this is not an equal-cost design.
+Reference answers are not available to the scheduler. \Cref{tab:pre_generation} reports
+the results.
 
-\textbf{H1 (pre-generation gating saves cost) holds.} Coverage reduces broadcasts by $43.17\%$ and total tokens by $41.38\%$ relative to Full-Comm, whereas post-generation gating reduces broadcasts by only $29.83\%$ and total tokens by $4.01\%$. Moving the admit/skip decision earlier scales the total-token saving by roughly an order of magnitude.
+\textbf{Recorded usage.} Coverage reduces broadcasts by $43.17\%$ and total tokens by
+$41.38\%$ relative to Full, versus $29.83\%$ and $4.01\%$ for Post-gate. These are
+descriptive reductions in recorded model-call usage, not provider bills or local encoder cost.
 
-\textbf{H2 (accuracy non-inferiority) holds.} Every treatment's paired accuracy difference from Full-Comm lies within $\pm1$ pp with an interval spanning zero: Coverage$-$Full is $+0.33$ pp (95\% CI $[-1.00,+1.67]$) and Coverage$-$Post-gate is $-1.00$ pp (CI $[-2.67,+0.67]$). At this scale pre-generation scheduling causes no detectable accuracy loss, but it also delivers no significant gain.
+\textbf{Accuracy uncertainty.} Coverage$-$Full is $+0.33$ pp (95\% CI
+$[-1.00,+1.67]$); Coverage$-$Post-gate is $-1.00$ pp (CI $[-2.67,+0.67]$).
+Post-gate$-$Full is $+1.33$ pp, so not all treatment differences lie within $\pm1$ pp.
+A two-sided interval spanning zero does not establish non-inferiority. We report no
+confirmatory one-sided non-inferiority result under a prespecified margin.
 
-\textbf{A mechanistic negative result.} The saving comes from the \emph{act} of skipping before generation, not from skipping \emph{smartly}. Coverage and the count-matched random control are nearly indistinguishable: $+0.33$ pp (CI $[-1.00,+1.67]$), with total-token costs differing by only $0.27\%$. Fixed trimming is both cheaper and slightly more accurate: it removes $59.25\%$ of total tokens, and coverage costs $43.83\%$ more than it while trailing by $0.67$ pp. Consequently, ``allocating a task-adaptive communication budget'' is not supported by this batch: under a matched budget, \emph{which} roles are kept does not change accuracy, and the cost is set by whether the skip happens before generation. We therefore do not claim superiority for any scheduling policy and report this only as reproducible negative evidence.
+\textbf{Selector limits.} Coverage minus Random skip is $+0.33$ pp (CI
+$[-1.00,+1.67]$), with $0.27\%$ fewer total tokens. Fixed trim saves $59.25\%$ relative
+to Full; Coverage uses $43.83\%$ more tokens than Fixed trim and scores $0.67$ pp lower
+(CI $[-2.33,+1.00]$). The batch does not demonstrate a coverage-specific benefit, but
+does not prove that role selection is irrelevant or the policies equivalent.
 
 \input{tables/table7_pre_generation_scheduling}
 
@@ -221,10 +256,10 @@ Blue bars (left axis): $\Delta$ Pass@1 (VIB $-$ Full) with 95\% paired-bootstrap
 \label{fig:ablation}}
 \end{figure}
 
-\Cref{tab:gsm8k_ablation} and \Cref{fig:ablation} summarise two GSM8K runs ($N=200$ sub-sample), toggling the \textbf{role-aware weight} term of the VIB gate (whether we add a role prior $\alpha_r$ to Utility for Reviewer/Tester messages).
+\Cref{tab:gsm8k_ablation} and \Cref{fig:ablation} summarise two GSM8K runs ($N=200$ sub-sample), toggling the mathematical role-weight configuration that modifies $\beta_t$ for Planner, Solver and Verifier messages.
 \begin{itemize}
 \item \textbf{Frozen-history only (no role weights):} Message reduction is $30.25\%$, with observed $\Delta=-0.50$ pp and 95\% CI $[-1.50,0.00]$; no prespecified non-inferiority claim is made.
-\item \textbf{$+$ Role-weights:} Role prior shifts weight onto Tester proposals; message compression drops to $+25.17\%$ but the accuracy gap closes to exactly 0.00 pp.
+\item \textbf{$+$ Role-weights:} With mathematical role weights enabled, message compression drops to $+25.17\%$ and the observed accuracy gap is 0.00 pp.
 \end{itemize}
 
 The role-prior setting retains more messages, but these separate runs do not establish a selective accuracy benefit. The headline runs use frozen-history settings; no leaderboard submission or tuning on a held-out calibration split is claimed.
@@ -240,7 +275,7 @@ An earlier MATH batch with both role and reasoning guards enabled scores $78.46/
 %% 4. Discussion
 %% ================================================================
 \section{Discussion}
-\paragraph{Stage-one finding.} Post-generation gating substantially reduces broadcasts, but recorded token reductions are smaller and refreshed-run cost can be incomplete. Earlier positive HumanEval batches remain valid observations, not stable confirmation or scoring artifacts. The message-budget-matched subset resolves no VIB advantage over simpler rules and is not cost-matched. This motivates protocol repair and controlled synthesis comparisons before either abandoning the method or restoring its best historical score as a headline claim.
+\paragraph{Stage-one finding.} Post-generation gating substantially reduces broadcasts, but recorded token reductions are smaller and refreshed-run cost can be incomplete. Earlier positive HumanEval batches remain valid observations, not stable confirmation or scoring artifacts. The message-budget-matched subset resolves no VIB advantage over simpler rules and is not cost-matched. These observations motivated the subsequently completed protocol repair and controlled synthesis comparisons; they justify neither abandoning all historical findings nor restoring the best inspected score as a headline claim.
 
 \paragraph{Limitations and future work.}
 (1) \emph{External validity.} Teams have three agents and short discussions. A subset result cannot establish that a simple gate suffices on harder, longer, or different-model tasks.
@@ -248,7 +283,7 @@ An earlier MATH batch with both role and reasoning guards enabled scores $78.46/
 (3) \emph{Tail selection.} The MBPP partition is outcome-dependent, uses reference-assisted stopping, and contains only $21$ Multi-Round tasks. The selected $6/6$-message successes are not causal evidence of filtering.
 (4) \emph{Inference budget.} Vanilla is not cost-matched. Generation is paid before admission; counters omit local encoder energy, may omit discarded probes, and do not account for refreshed HumanEval synthesis.
 (5) \emph{Statistical claims.} No equivalence margin was prespecified. Sampling significance, same-day Full-arm spread, and task-bootstrap intervals are different quantities; none warrants a claim that every accuracy gap is harmless noise.
-(6) \emph{Next-stage questions.} First repair stage-parameter propagation and output-linked accounting with zero-API tests. Then compare older and current synthesis prompts on fixed candidate streams, with reference answers used only afterward for evaluation. Independent tasks and equal-cost single-agent controls come next; restore neither task-specific tuning keywords nor an unconfirmed best historical batch.
+(6) \emph{Remaining validation.} Stage-parameter propagation and new-output accounting have been repaired; fixed-candidate, receiver-side, and pre-generation comparisons have been run. These steps do not restore missing historical costs. Independent tasks and equal-expenditure strong single-agent controls remain necessary for broader efficiency claims.
 
 %% ================================================================
 %% 5. Related Work
@@ -258,7 +293,7 @@ An earlier MATH batch with both role and reasoning guards enabled scores $78.46/
 
 \paragraph{Sparse / structured communication.} DyLAN~\cite{liu2023dylan}, LLMLingua~\cite{jiang2023llmlingua}, and AgentPrune~\cite{zhang2024agentprune} address agent selection, prompt compression, or communication pruning. AgentDropout~\cite{wang2025agentdropout} removes redundant agents and communication across rounds. These works preclude treating sparse communication itself as novel. Our narrower focus is an audited comparison of lightweight admission policies and their realized accuracy--token trade-offs; we have not reproduced their headline results under our harness.
 
-\paragraph{Adaptive routing and scheduling.} ProgRouter~\cite{li2026progrouter} performs online, progress-guided, step-wise routing of LLM agents under quality--cost budgets, and PEAR~\cite{feng2026pear} reconfigures communication roles and sparse topologies at inference time. Both already cover ``smarter'' per-step selection, so we do not claim novelty for the scheduling or budget-allocation policy itself. Our contribution is instead the \emph{timing} of the gate: we show that moving admission before candidate generation converts message-level savings into full-cost savings (total tokens $4.01\%\rightarrow41.38\%$), and that under a count-matched budget the selection rule is indistinguishable from random --- the saving comes from skipping before generation rather than from choosing which message to keep.
+\paragraph{Adaptive routing and scheduling.} ProgRouter~\cite{li2026progrouter} studies online progress-guided model orchestration, and PEAR~\cite{feng2026pear} studies adaptive debate routing. Pre-generation selection and budget allocation are not claimed as new. Our contribution is an explicit comparison of decision timing, generation counts, and selector rules within a fixed three-role workflow, with usage and uncertainty reported separately. Neither method has been reproduced under our harness, so no superiority over them is claimed.
 
 \paragraph{Information bottleneck in deep learning.} IB theory~\cite{tishby2015deep} motivates compression subject to task relevance, and deep VIB~\cite{alemi2017variational} supplies a variational training formulation. InfoBERT~\cite{wang2021infobert} studies information-theoretic regularization for language models. Our deterministic cosine heuristics are inspired by that trade-off but do not implement or prove such a variational bound. A claim of priority over all message-gating methods would require a broader current-literature review.
 
@@ -308,7 +343,7 @@ For an initial transfer check, we ran the GSM8K $N=200$ protocol under the \text
 
 \input{tables/table5_crossmodel}
 
-Both gateway runs have message reduction above $25\%$ and positive accuracy point differences (DeepSeek $+0.5$ pp; Qwen $+1.5$ pp). This is a limited transfer observation, not proof of non-inferiority or model-independent superiority. Completion-token growth differs ($+3.64\%$ versus $+0.45\%$), illustrating why shorter input history need not translate proportionally into total-token savings. These gateway IDs are not verified immutable provider snapshots.
+Both gateway runs have message reduction above $25\%$ and positive accuracy point differences (DeepSeek $+0.5$ pp; Qwen $+1.5$ pp). This is a limited transfer observation, not proof of non-inferiority or model-independent superiority. Completion-token growth differs (DeepSeek $+0.45\%$; Qwen $+3.64\%$), illustrating why shorter input history need not translate proportionally into total-token savings. These gateway IDs are not verified immutable provider snapshots.
 
 %% ================================================================
 %% Appendix D. Naive gating controls
@@ -349,6 +384,11 @@ The \textbf{random drop} uses Bernoulli admission with task-salted reproducible 
 %% ================================================================
 %% Appendix E. Reproducibility statement
 %% ================================================================
+\subsection{Subsequent receiver, feedback and scoring checks}
+On 32 further HumanEval tasks, Full, VIB, count-matched random and cosine receiver policies each pass $60/64$ syntheses. A separate 16-task feedback run lets second-round agents read their own policy's first-round history; all four policies pass $32/32$ outputs, with 368 requests and complete recorded usage. A zero paired interval here reflects sample degeneracy, not population equivalence.
+
+Enhanced rescoring of the 128 feedback outputs was blocked under the original fixed export protocol: its all-reference guard failed on HumanEval/32, so no candidate score was published under that protocol. A separately declared local numerical revision passed all 164 reference acceptance checks and evaluated each archived output twice. Full, VIB, random and cosine pass $32/32$, $32/32$, $31/32$ and $30/32$, respectively. VIB minus random is $+3.125$ pp with interval $[0,+9.375]$ and exact direction-test $p=1$, driven by one non-tied task. These are local-protocol results, not official EvalPlus scores, and do not alter original labels, outputs or costs.
+
 \section{Reproducibility statement}\label{app:repro}
 
 \paragraph{Benchmarks and subsets.} The reported runs cover HumanEval ($164$ problems), MBPP-Sanitized ($257$; $236$ Early-Stopped / $21$ Multi-Round), GSM8K ($1319$, the \S3 headline table) and MATH ($5000$). The GSM8K ablation (\Cref{tab:gsm8k_ablation}), the hyperparameter sweep (\Cref{tab:sensitivity}) and the gating controls (\Cref{app:gating_controls}) share one fixed $200$-problem GSM8K subset, so every arm in those tables is evaluated on exactly the same problems and the comparisons are paired.
@@ -385,7 +425,7 @@ The \textbf{random drop} uses Bernoulli admission with task-salted reproducible 
 
 \paragraph{Data and human subjects.} Experiments use public code and mathematics benchmarks, not human-subject data. Exact redistribution permissions and benchmark licenses must be verified before publishing the artifact package. Author contact information is supplied voluntarily for scholarly correspondence, not used as experimental data.
 
-\paragraph{Dual use.} Our work concerns \emph{inter-agent message routing} in code-generation pipelines. Like any work that improves automated code synthesis, it could in principle be turned to producing malicious code. It does not raise the underlying generator's capability: the gate never rewrites, extends or re-generates a message, and every reported accuracy number is measured by the benchmark's own execution-based or answer-matching evaluator. We therefore expect the marginal dual-use risk to be low relative to the base models being routed.
+\paragraph{Dual use.} Our work concerns \emph{inter-agent message routing} in code-generation pipelines. Routing can change downstream outputs even without rewriting candidate messages. Such changes could affect harmful as well as benign code generation. The present benchmarks do not directly evaluate misuse or establish a lower marginal dual-use risk.
 
 \paragraph{Risks introduced by gating.} A training-free similarity gate is not a safety mechanism. Incorrect but embedding-close content can pass, and a critical correction can be dropped. These experiments do not verify that all rejected turns are redundant or harmless. MATH's negative matching differences and unresolved semantic coverage do not support a universal accuracy-preservation assertion.
 
@@ -397,7 +437,7 @@ The \textbf{random drop} uses Bernoulli admission with task-salted reproducible 
 
 \paragraph{Competing interests.} The author declares no competing interests.
 
-\paragraph{Submission metadata.} This working draft uses the author's confirmed independent-researcher affiliation, contact email and author-supplied ORCID \href{https://orcid.org/0009-0000-0137-9751}{0009-0000-0137-9751}. Data and code release permissions and final journal formatting remain to be verified before submission.
+\paragraph{Submission metadata.} This working draft uses the author's confirmed affiliation at E-surfing Digital Life Technology Co., Ltd., contact email and author-supplied ORCID \href{https://orcid.org/0009-0000-0137-9751}{0009-0000-0137-9751}. Data and code release permissions and final journal formatting remain to be verified before submission.
 
 %% ================================================================
 %% References

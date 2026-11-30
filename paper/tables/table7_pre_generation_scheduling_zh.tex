@@ -1,12 +1,11 @@
 \begin{table}[t]
 \centering
 \caption{GSM8K \texttt{train} 300 题上的生成前调度（模型 \texttt{deepseek-v4-flash}，温度 $0$，
-最大轮次 $2$）。被跳过的角色从不调用模型，其成本被真正省下；生成后门控仍需为每个候选付费。
+最大轮次 $2$）。固定裁剪、随机跳过和覆盖度调度均保留后置门控，并跳过部分候选调用。
 描述性节省率相对全通信；下半区给出配对精度差（pp，$10\,000$ 次 bootstrap 95\% 置信区间）
 与前者相对后者的总 Token 降幅（正 $=$ 前者更省）。
-Coverage$-$Full 为主比较，Coverage$-$RandomSkip 为预注册的数量匹配对照，其余为描述性。
-所有区间均跨零：该规模下无处理条件产生显著精度变化，覆盖度调度与数量匹配随机对照不可区分，
-且成本仍高于固定裁剪。
+Coverage$-$Full 为主比较，Coverage$-$RandomSkip 为预先指定的数量匹配对照，其余为描述性。
+所列四个区间均跨零，不能据此确立非劣或等效；覆盖度调度记录的总词元仍多于固定裁剪。
 \label{tab:pre_generation}}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize

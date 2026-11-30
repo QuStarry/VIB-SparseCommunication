@@ -1,15 +1,15 @@
 \begin{table}[t]
 \centering
 \caption{Pre-generation scheduling on 300 GSM8K \texttt{train} tasks (model
-\texttt{deepseek-v4-flash}, temperature $0$, max steps $2$). A skipped role is never invoked, so its
-cost is genuinely avoided, whereas post-generation gating still pays for every candidate.
+\texttt{deepseek-v4-flash}, temperature $0$, max steps $2$). Fixed trimming, random skipping and
+coverage scheduling retain the post-generation gate and skip selected candidate calls.
 Descriptive reductions are relative to Full-Comm; the lower block reports paired accuracy
 differences in pp with a $10\,000$-resample bootstrap 95\% CI plus the total-token reduction
 of the first arm relative to the second (positive = first arm cheaper).
 Coverage$-$Full is the primary comparison and Coverage$-$RandomSkip the prespecified
-count-matched control; the remaining contrasts are descriptive. Every interval spans zero:
-at this scale no condition shows a significant accuracy change, coverage is indistinguishable
-from the count-matched random control, and it still costs more than fixed trimming.
+count-matched control; the remaining contrasts are descriptive. The four reported intervals
+span zero; they establish neither non-inferiority nor equivalence. Coverage uses more
+recorded total tokens than fixed trimming.
 \label{tab:pre_generation}}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize

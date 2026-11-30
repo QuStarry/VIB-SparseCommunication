@@ -1,0 +1,96 @@
+{
+  "cjc": {
+    "pages": 11,
+    "out_of_page_blocks": [],
+    "text_lengths": [
+      4561,
+      1969,
+      2109,
+      2461,
+      2553,
+      2746,
+      2467,
+      2415,
+      3461,
+      3393,
+      4164
+    ],
+    "replacement_characters": 0
+  },
+  "jos": {
+    "pages": 12,
+    "out_of_page_blocks": [],
+    "text_lengths": [
+      2636,
+      2052,
+      1634,
+      1699,
+      1157,
+      916,
+      1452,
+      1700,
+      2303,
+      1964,
+      4742,
+      826
+    ],
+    "replacement_characters": 0
+  },
+  "en": {
+    "pages": 20,
+    "out_of_page_blocks": [],
+    "text_lengths": [
+      3412,
+      3544,
+      3149,
+      3487,
+      3536,
+      4189,
+      3621,
+      3771,
+      3168,
+      3503,
+      1740,
+      2938,
+      4144,
+      4108,
+      4017,
+      3855,
+      4069,
+      3798,
+      3246,
+      2954
+    ],
+    "replacement_characters": 0
+  },
+  "zh": {
+    "pages": 12,
+    "out_of_page_blocks": [],
+    "text_lengths": [
+      1298,
+      1317,
+      1216,
+      2136,
+      1446,
+      1641,
+      1811,
+      1888,
+      1690,
+      2157,
+      3524,
+      597
+    ],
+    "replacement_characters": 0
+  },
+  "cjc_reference_count": 20,
+  "jos_reference_count": 28,
+  "chinese_abstract_han_characters": 221,
+  "cjc_abstract_whitespace_words": 481,
+  "docx": {
+    "tables": 7,
+    "images": 2,
+    "equations": 6,
+    "width_cm": 18.415,
+    "height_cm": 25.99972222222222
+  }
+}

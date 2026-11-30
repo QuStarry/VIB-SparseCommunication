@@ -892,15 +892,15 @@ def render_table7_pre_generation(s: Dict[str, Any]) -> str:
     header = r"""\begin{table}[t]
 \centering
 \caption{Pre-generation scheduling on __LIMIT__ GSM8K \texttt{train} tasks (model
-\texttt{__MODEL__}, temperature $0$, max steps $2$). A skipped role is never invoked, so its
-cost is genuinely avoided, whereas post-generation gating still pays for every candidate.
+\texttt{__MODEL__}, temperature $0$, max steps $2$). Fixed trimming, random skipping and
+coverage scheduling retain the post-generation gate and skip selected candidate calls.
 Descriptive reductions are relative to Full-Comm; the lower block reports paired accuracy
 differences in pp with a $10\,000$-resample bootstrap 95\% CI plus the total-token reduction
 of the first arm relative to the second (positive = first arm cheaper).
 Coverage$-$Full is the primary comparison and Coverage$-$RandomSkip the prespecified
-count-matched control; the remaining contrasts are descriptive. Every interval spans zero:
-at this scale no condition shows a significant accuracy change, coverage is indistinguishable
-from the count-matched random control, and it still costs more than fixed trimming.
+count-matched control; the remaining contrasts are descriptive. The four reported intervals
+span zero; they establish neither non-inferiority nor equivalence. Coverage uses more
+recorded total tokens than fixed trimming.
 \label{tab:pre_generation}}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
@@ -934,12 +934,11 @@ def render_table7_pre_generation_chinese(s: Dict[str, Any]) -> str:
     header = r"""\begin{table}[t]
 \centering
 \caption{GSM8K \texttt{train} __LIMIT__ 题上的生成前调度（模型 \texttt{__MODEL__}，温度 $0$，
-最大轮次 $2$）。被跳过的角色从不调用模型，其成本被真正省下；生成后门控仍需为每个候选付费。
+最大轮次 $2$）。固定裁剪、随机跳过和覆盖度调度均保留后置门控，并跳过部分候选调用。
 描述性节省率相对全通信；下半区给出配对精度差（pp，$10\,000$ 次 bootstrap 95\% 置信区间）
 与前者相对后者的总 Token 降幅（正 $=$ 前者更省）。
-Coverage$-$Full 为主比较，Coverage$-$RandomSkip 为预注册的数量匹配对照，其余为描述性。
-所有区间均跨零：该规模下无处理条件产生显著精度变化，覆盖度调度与数量匹配随机对照不可区分，
-且成本仍高于固定裁剪。
+Coverage$-$Full 为主比较，Coverage$-$RandomSkip 为预先指定的数量匹配对照，其余为描述性。
+所列四个区间均跨零，不能据此确立非劣或等效；覆盖度调度记录的总词元仍多于固定裁剪。
 \label{tab:pre_generation}}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize

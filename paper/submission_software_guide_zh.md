@@ -1,24 +1,32 @@
-# 多智能体大语言模型消息门控的实证研究：通信节省、精度天花板与报告口径
+# 多智能体大语言模型消息门控的时机与收益
 
-**作者：** 屈占祥（独立研究者，ORCID: 0009-0000-0137-9751）
+**作者：** 屈占祥^[基金项目：无。]
 
-**中图分类号：** TP391　　**文献标识码：** A
+天翼数字生活科技有限公司，上海 200072
+
+**通讯作者：** 屈占祥，E-mail：zhanxiangqu@126.com
 
 ---
 
 ## 摘要
 
-多智能体大语言模型系统通常让各角色通过共享历史广播每一条候选消息，但并非所有消息都对最终答案有贡献。本文以"团队是否需要广播全部候选消息"为研究问题，构建了统一的实证评测框架，并以信息瓶颈思想为动机实现了一种确定性的轻量门控策略 VIB-Sparse 作为被评估的复杂门控代表；门控在候选生成之后、历史合并之前，依据候选与题目目标的相关性及其与已有历史的冗余度进行准入判断。在 HumanEval（164 题）、GSM8K（1319 题）与 MATH（5000 题）三个基准上，VIB-Sparse 的广播消息量相对完整通信分别减少 21.14%、30.49% 与 25.59%，精度差分别为 −1.83、−0.08 与 −0.92 个百分点，而总词元减少仅为 4.96% 与 4.42%。在匹配消息预算的对照中，简单余弦阈值门控与 VIB-Sparse 的精度点估计均为 97.00%。由此得到两点主要结论：其一，消息数、输入词元与完整费用三者并不同步，以消息数作为通信收益的代理会系统性高估门控的经济价值；其二，由于候选生成成本在门控之前已经发生，生成后门控存在结构性精度天花板，其收益主要体现为"节省通信"而非"提升精度"，现有证据不足以支持 VIB 机制相对简单门控的独有精度优势。
+本文研究多智能体大语言模型消息门控的时机与收益，以信息瓶颈启发的确定性门控为例，区分广播量、词元用量与费用。在代码和数学三个基准上，生成后门控减少约21%至31%的广播，精度差为−1.83至−0.08个百分点；两个数学基准的总词元仅减少约4%至5%，代码刷新批次缺少完整费用记录。在另一个300题数学子集上，叠加生成前调度后总词元节省由4.01%增至41.38%，但未证实其精度非劣或优于数量匹配的随机跳过。结果表明，生成后过滤不能追回已发生的生成费用，而精度变化仍需独立检验；消息减少不能替代完整成本评估，复杂选择规则的独有优势尚待独立验证。
 
 **关键词：** 多智能体大语言模型；稀疏通信；信息瓶颈；门控；成本评估；实验可复现性
+
+**中图分类号：** TP391　　**文献标识码：** A
 
 ---
 
 ## Abstract
 
-**Lightweight Message Gating for Multi-Agent LLMs: An Empirical Study of Communication Savings, the Accuracy Ceiling, and Reporting Metrics**
+**Message Gating for Multi-Agent LLMs: Timing and Benefits**
 
-**Abstract:** Multi-agent large language model (LLM) systems typically let each role broadcast every candidate message through a shared history, although not every message contributes to the final answer. Taking "whether a team must broadcast all candidate messages" as the research problem, this paper builds a unified empirical evaluation framework and, motivated by the information bottleneck principle, implements a deterministic lightweight gate, VIB-Sparse, as the complex-gate representative under evaluation; the gate decides admission after candidates are generated and before histories are merged, based on goal relevance and redundancy with the existing history. On HumanEval (164 tasks), GSM8K (1319 tasks) and MATH (5000 tasks), VIB-Sparse reduces broadcast messages by 21.14%, 30.49% and 25.59% relative to full communication, with accuracy gaps of −1.83, −0.08 and −0.92 percentage points, whereas total token reductions are only 4.96% and 4.42%. Under a matched message budget, a simple cosine-threshold gate matches VIB-Sparse at 97.00% Pass@1. Two main conclusions follow: first, message count, input tokens and full cost do not move in step, so using message count as a proxy for communication savings systematically overstates the economic value of gating; second, because candidate generation cost is already incurred before gating, post-generation gating has a structural accuracy ceiling and mainly saves communication rather than improving accuracy, and the evidence does not support a unique accuracy advantage of VIB over simple gates.
+**QU Zhanxiang**
+
+(E-surfing Digital Life Technology Co., Ltd., Shanghai 200072, China)
+
+**Abstract:** This study examines the timing and benefits of message gating in multi-agent large language model systems. Using an information-bottleneck-inspired deterministic gate, we distinguish broadcasts, token usage, and monetary cost. On HumanEval, GSM8K, and MATH, post-generation gating reduces broadcasts by 21.14%, 30.49%, and 25.59%, with accuracy differences of -1.83, -0.08, and -0.92 percentage points. Recorded total tokens decrease by only 4.96% and 4.42% on the two mathematics benchmarks; refreshed code outputs lack complete cost records. On a separate 300-task GSM8K subset, adding pre-generation coverage scheduling increases the total-token reduction relative to full communication from 4.01% to 41.38%. Its accuracy difference from full communication is +0.33 percentage points, with a 95% interval of [-1.00, +1.67]; neither non-inferiority nor an advantage over count-matched random skipping is established. Post-generation filtering cannot recover costs already incurred, but this accounting boundary does not constrain accuracy. Message reduction should not substitute for complete cost evaluation, and the unique benefit of complex selection rules remains unresolved.
 
 **Key words:** multi-agent large language model; sparse communication; information bottleneck; gating; cost evaluation; reproducibility
 
@@ -26,17 +34,17 @@
 
 ## 1 引言
 
-随着大语言模型能力的提升，将软件开发与数学推理分解为多个智能体协同完成已成为一类重要的系统范式。ChatDev、MetaGPT、AgentCoder、SWE-agent 等代表性工作分别以不同方式划分编码、测试、评审等角色，并通过共享历史在智能体之间传递候选消息[1-4]。这类架构的一个隐含假设是：更多的讨论与更完整的上下文通常有利于最终答案。然而，消息进入上下文并不代表它对最终正确性有实际贡献，冗余或错误的建议同样会被广播，既增加后续合成阶段的输入开销，也可能干扰决策。
+随着大语言模型能力的提升，将软件开发与数学推理分解为多个智能体协同完成已成为一类重要的系统范式。ChatDev、MetaGPT、AgentCoder、SWE-agent 等代表性工作分别以不同方式划分编码、测试、评审等角色，并通过共享历史在智能体之间传递候选消息[1,2,3,4]。这类架构的一个隐含假设是：更多的讨论与更完整的上下文通常有利于最终答案。然而，消息进入上下文并不代表它对最终正确性有实际贡献，冗余或错误的建议同样会被广播，既增加后续合成阶段的输入开销，也可能干扰决策。
 
-本文区分两个容易混淆的问题。第一是**上下文质量**问题：删除重复或错误内容能否改善答案，这需要在控制候选内容的前提下进行因果实验，而不能仅凭相似度分数推断。第二是**广播与实际费用**问题：候选消息一旦生成，其生成费用便已发生，生成之后将其丢弃只能减少后续可能使用的输入上下文，无法撤销已经发生的请求费用。将这两个问题混为一谈，往往会高估门控的收益。
+本文区分两个容易混淆的问题。第一是**上下文质量**问题：删除重复或错误内容能否改善答案，这需要在控制候选内容的前提下进行因果实验，而不能仅凭相似度分数推断。第二是**广播与实际费用**问题：候选消息一旦生成，其生成费用便已发生，之后将其丢弃可以改变后续上下文、输出长度与请求数量，却无法撤销已经发生的请求费用。成本节省边界本身不能推出准确率变化。
 
 基于以上区分，本文围绕三个具体问题展开研究。**RQ1**：在代码与数学两类任务上，生成后门控能够以多大的精度代价换取多少广播消息的节省？**RQ2**：与随机门控、余弦阈值门控等简单基线相比，VIB-Sparse 的复杂门控是否带来额外收益？**RQ3**：消息数下降、输入词元（Token）下降与完整费用下降三者之间是否一致，报告通信收益时应当以何种口径为准？
 
 针对上述问题，本文构建了统一的实证评测框架，并以信息瓶颈（Information Bottleneck, IB）思想为动机实现了一种轻量门控策略 VIB-Sparse，作为被评估的复杂门控代表纳入该框架。需要强调的是，该方法属于确定性的嵌入启发式门控，其名称不表示已经拟合、优化或证明了变分互信息下界；本文的目标不是主张一种新的门控方法，而是在统一口径下检验"门控的收益究竟来自通信节省还是精度提升"。本文的贡献可归纳为三点：
 
-（1）**口径分离**：在消息数、输入词元与完整费用三个层次上进行系统的口径审计，指出以广播消息数作为通信收益的代理会系统性高估门控的经济价值——广播消息数下降 21%–31%，而输入词元仅下降 4%–5%、净词元仅下降 1%–2%。
+（1）**口径分离**：分别报告广播量、输入与输出词元和费用完整性。主实验广播减少21.14%至30.49%，两个数学基准记录的总词元减少4.96%和4.42%；HumanEval刷新后的完整费用不可得。跨模型的输入与净词元指标另行报告，不与主批次混用。
 
-（2）**生成后门控的精度天花板**：论证由于候选生成成本发生在门控之前、属于沉没成本，生成后门控只能减少后续合成阶段的输入上下文，难以在精度上获得稳定正收益；辅以随机门控、余弦阈值门控与 VIB-Sparse 的对照，说明简单门控即可达到与复杂门控相当的精度。
+（2）**决策时机与选择规则的对照**：在300题GSM8K上比较仅生成后门控与叠加前置调度的五种条件，报告总词元节省和任务配对区间；结合随机跳过与简单余弦门控，检验复杂选择规则的独有优势，不将差异未显著解释为等效。
 
 （3）**可复现的实证审计**：对评分、参数透传、合成刷新与成本关联等实现环节进行审计，在不修改历史记录的前提下区分探索性观察与稳定方法优势，并在三个不含参考辅助早停的主基准上报告精度—广播量权衡。
 
@@ -52,47 +60,66 @@
 
 理论动机方面，信息瓶颈原理与深度变分信息瓶颈为信息保留与正则化提供了理论或训练框架[13,14]；在多智能体通信场景中，已有工作以深度强化学习结合互信息约束与信息瓶颈理论过滤冗余信息、自适应选择通信对象[15]。InfoBERT 则从信息论视角提升语言模型的鲁棒性[16]。本文仅借用信息瓶颈的权衡思想作为启发式动机，其实现并不估计真实分布下的互信息，也不优化相应的变分界，理论强度与上述工作不同。此外，Self-Refine 提出了迭代自反馈的强单智能体对照范式[17]，关于多智能体辩论评估的研究则强调推理预算与模型差异对结论的影响[18]，国内亦有工作将多智能体辩论机制用于复杂生成任务[19]，这些都为本文设置对照实验提供了方法参考。StreamingLLM 与 MemWalker 主要关注长上下文与记忆导航[20,21]，与本文所研究的短团队广播门控并不等同。
 
+与国内同类工作相比，文献[6,11]提供代码智能体与通信机制的系统梳理；文献[12,15]研究强化学习场景中的图信息传播或训练所得通信策略；文献[19]关注图文交织生成。本文面向自然语言候选消息，采用冻结编码器和不经训练的准入规则，并逐环节核对生成、广播、合成的记录用量。研究对象、训练需求和评测任务的差异限制了直接数值比较，不意味着已有国内工作忽略成本，也不足以据此宣称填补整个领域的空白。
+
+自适应编排方面，ProgRouter[22]研究逐步骤的进度引导模型编排，PEAR[23]研究自适应辩论路由。生成前选择和预算分配并非本文首创。本文的区别是对固定三角色工作流中的决策时机、生成数量和选择规则做显式对照，同时报告不确定性与账目边界。本文未在同一框架下复现这两种方法，不声称优于它们。
+
 ---
 
 ## 3 方法
 
 ### 3.1 任务与工作流
 
-本文在代码生成与数学推理两类任务上开展实验。代码任务使用 HumanEval[22]，以可执行代码测试作为评判依据；历史 MBPP 结果[23]因涉及参考测试参与早停而被隔离，不作为主结果。数学任务使用 GSM8K[24] 与 MATH[25]，其中 MATH 的答案形式包含分数、表达式、列表、元组与区间等，不能简单取最后一个数字进行评判。
+本文在代码生成与数学推理两类任务上开展实验。代码任务使用 HumanEval[24]，以可执行代码测试作为评判依据；历史 MBPP 结果[25]因涉及参考测试参与早停而被隔离，不作为主结果。数学任务使用 GSM8K[26] 与 MATH[27]，其中 MATH 的答案形式包含分数、表达式、列表、元组与区间等，不能简单取最后一个数字进行评判。
 
 为刻画不同通信策略的影响，本文设置三种工作流。**Vanilla** 为单智能体合成，直接接收题目而不接收团队历史，作为较低推理预算的锚点，但不是等费用的单智能体对照。**Full** 在代码任务中使用 Coder、Tester、Reviewer 三个角色，在数学任务中使用 Planner、Solver、Verifier 三个角色，每轮各角色产生一个候选，同轮采用冻结历史，所有候选合并广播，讨论后由合成器生成最终答案。**VIB** 使用与 Full 完全相同的角色、提示词函数与评测器，区别仅在于候选生成后、历史合并前加入门控：只有通过准入判断的消息才进入公共历史。需要说明的是，Full 与 VIB 是分开的随机执行，二者并不共享完全相同的候选流，因此本文的对照是策略级对照，而非对同一候选流的因果干预。
 
-工作流的概念边界需要说明：评分材料（参考答案与隐藏测试）仅用于输出完成后的评测，不进入部署决策；门控日志记录的是分数与准入结果，而非合成器的注意力，因此不能证明某条消息对最终答案存在因果贡献。三种工作流的广播消息减少与精度差的整体权衡如图 1 所示。
+工作流的概念边界需要说明：评分材料（参考答案与隐藏测试）仅用于输出完成后的评测，不进入部署决策；门控日志记录的是分数与准入结果，而非合成器的注意力，因此不能证明某条消息对最终答案存在因果贡献。三种工作流的广播消息减少与精度差的整体权衡如图2所示。
 
 ### 3.2 信息瓶颈动机与实现代理
 
 令 G 表示题目目标，H 表示历史，M 表示候选消息，理想的信息瓶颈权衡可写为
 
-L_IB(M) = I(M; H) − β_t · I(M; G)
+$$
+\mathcal{L}_{\mathrm{IB}}(M)=I(M;H)-\beta_t I(M;G)
+$$
 
-其中 I(·;·) 表示互信息，β_t 为权衡系数。信息瓶颈与深度变分信息瓶颈提供的是理论或训练框架[13,14]；本文实现并不估计真实分布下的互信息，也不优化相应变分界，而是采用冻结的 all-MiniLM-L6-v2 编码器（384 维）构造启发式代理。目标相关性代理为候选与题目的嵌入余弦相似度
+其中 I(·;·) 表示互信息，β_t 为权衡系数。信息瓶颈与深度变分信息瓶颈提供的是理论或训练框架[13,14]；本文实现并不估计真实分布下的互信息，也不优化相应变分界，而是采用冻结的 all-MiniLM-L6-v2 编码器（384 维）构造启发式代理，编码思想与Sentence-BERT相关[28]。目标相关性代理为候选与题目的嵌入余弦相似度
 
-S(M, G) = cos(E(M), E(G))
+$$
+S(M,G)=\cos(E(M),E(G))
+$$
 
 历史冗余代理采用长度归一化的 log-sum-exp 形式
 
-R(M; H) = (1/√|H|) · log Σ_{h∈H} exp( cos(E(M), E(h)) / τ )
+$$
+R(M;H)=\frac{1}{\sqrt{|H|}}\log\sum_{h\in H}
+\exp\left(\frac{\cos(E(M),E(h))}{\tau}\right),\quad |H|>0
+$$
 
-其中 E(·) 为嵌入编码，τ 为温度参数。归一化用于避免历史长度直接导致分数饱和，但这并不证明该分数等于真实的冗余信息量。代码任务还使用候选与最后历史代码块之间的 SequenceMatcher 差异比例 δ 进行折扣，折扣因子为 max(0.2, 1 − 1.5δ)。
+其中 E(·) 为嵌入编码，τ 为冗余项的平滑温度；空历史时置 R(M;H)=0。归一化用于减轻历史长度影响，但不证明分数等于真实冗余信息量。代码任务还使用候选与最后历史代码块之间的 SequenceMatcher 差异比例 δ，折扣因子为 max(0.2, 1−1.5δ)。
 
 最终的门控效用函数为
 
-U(M) = β_t · S(M, G) − R_adj(M)
+$$
+U(M)=\beta_t S(M,G)-R_{\mathrm{adj}}(M)
+$$
 
-其中 R_adj(M) 在冗余代理基础上乘以代码差异、纠错关键词、推理关键词等修正因子，并附加消息长度的对数项。门控权重与自适应温度分别定义为
+其中 R_adj(M) 在冗余代理基础上乘以代码差异、纠错关键词、推理关键词等修正因子，并附加消息长度的对数项。门控权重与自适应准入阈值分别定义为
 
-β_t = (β_role + complexity_bonus(G)) · e^(−λ·t_eff)
+$$
+\beta_t=(\beta_{\mathrm{role}}+\mathrm{complexity\_bonus}(G))e^{-\lambda t_{\mathrm{eff}}}
+$$
 
-τ_adaptive = max(τ_min, γ − α·H̄(Y))
+$$
+\tau_{\mathrm{adaptive}}=\max(\tau_{\min},\gamma-\alpha\bar H(Y))
+$$
+
+τ_adaptive 是准入阈值，不是大语言模型的采样温度。没有模型词元概率时，H̄(Y) 使用相对历史的新颖度与词汇多样性构造代理，不是已校准预测熵。
 
 需要强调的是，上述各项均为启发式修正，而非可靠性估计器：较大的文本改动并不一定是正确修复，纠错关键词的出现也不等于修复有效。本文主配置为 β_0=3.2、λ=0.08、τ=0.5、γ=−0.4、α=0.35、τ_min=−1，关闭数学角色权重覆盖与推理保护。由于构造器默认值与主配置不同，复现时必须显式传参；原始 gate 决策与经过角色救援后的广播决定也必须分开统计。
 
-门控的完整准入流程如算法 1 所示，其中基础准入阈值为 γ（本文主配置 γ=−0.4），开启自适应温度时改用 τ_adaptive。
+门控的完整准入流程如算法1所示，其中基础准入阈值为γ（本文主配置γ=−0.4），开启自适应阈值时改用τ_adaptive。
 
 **算法 1　VIB-Sparse 门控准入流程**
 
@@ -102,8 +129,8 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 1. 用冻结编码器计算题目嵌入 E(G) 与各候选嵌入 E(M_i)；
 2. 对每个候选 M_i，计算目标相关性 S_i = cos(E(M_i), E(G))；
-3. 计算历史冗余 R_i = (1/√|H|) · log Σ_{h∈H} exp(cos(E(M_i), E(h)) / τ)；
-4. 按代码差异比例 δ_i 折扣：R_adj,i = R_i · max(0.2, 1−1.5δ_i)，再乘以角色、纠错关键词与推理关键词修正因子，并附加消息长度对数项；
+3. 空历史置R_i=0；否则按上式计算历史冗余；
+4. 按代码差异比例δ_i折扣，再乘以纠错与推理关键词修正因子及消息长度对数因子；角色权重进入β_t，不额外乘入冗余项；
 5. 计算效用 U_i = β_t · S_i − R_adj,i，其中 β_t 按上文调度；
 6. 若 U_i 不低于准入阈值 γ（自适应时取 τ_adaptive），则 M_i 进入 B；
 7. 对未通过但触发角色保护条件的候选执行角色救援，按既定规则重新纳入 B；
@@ -121,9 +148,9 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 费用口径采用代理价：输入 0.30 美元/百万词元、输出 1.20 美元/百万词元。该价格仅用于实验预算控制，并非实付账单，本文不据此声称真实费用节省。
 
-门控自身的开销在本机（Apple M2 Pro，CPU）上离线测量：编码器为冻结的 all-MiniLM-L6-v2，历史长度取 1、4、8、16、32，先预热 100 次。单次门控决策的 P50 为 32–89 ms、P95 为 47–175 ms（图 2），随历史长度增加而单调上升。该测量不包含 API 往返与生产环境 P99，因此只能说明门控计算不是系统的主要瓶颈，不能作为端到端延迟结论。
+门控自身的开销在本机（Apple M2 Pro，CPU）上离线测量：编码器为冻结的all-MiniLM-L6-v2，历史长度取1、4、8、16、32，先预热100次。单次决策P50约32–89 ms、P95约47–175 ms（图1）。该测量不包含API往返与生产环境P99，不能据此判断端到端瓶颈。编码器维度384、最大输入长度256词元；长消息会被截断，不能假定编码器已读取完整代码。
 
-![图 2　门控单次决策延迟随历史长度的分布（本地 CPU，冻结 all-MiniLM-L6-v2）](figures/router_latency.png)
+![图 1　门控单次决策延迟随历史长度的分布（本地 CPU，冻结 all-MiniLM-L6-v2）](figures/router_latency.png)
 
 ---
 
@@ -133,19 +160,29 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 表 1 给出三种方法的历史表现与通信预算。就精度而言，HumanEval 上 VIB 相对 Full 少 3 题，差值 −1.83 个百分点，95% 区间为 [−6.71, +3.05]，McNemar 检验 p=0.607；GSM8K 上差值 −0.08 个百分点，区间 [−0.83, +0.68]。这些是未解决的差异，而非已通过非劣效检验。MATH 上匹配率为 78.58% 与 77.66%，差值 −0.92 个百分点，区间 [−1.78, −0.04]，p=0.045，该负差虽在名义显著性水平上不为零，但若按三次主检验作 Bonferroni 校正（×3），校正后约为 0.135，不再小于 0.05；结果还对评分覆盖口径敏感，不能据此作普遍结论。
 
-就通信量而言，VIB 相对 Full 在三个基准上的广播消息量分别减少 21.14%、30.49% 与 25.59%，这是一致且可观的节省。然而，GSM8K 与 MATH 记录的总词元减少仅为 4.96% 与 4.42%，HumanEval 的刷新代码沿用旧费用字段，其 3.88% 只能视为历史计数差，不能视为刷新后的完整费用节省（第 4.3 节进一步分解）。这一显著落差揭示了一个关键事实：消息数下降与总费用下降之间存在不可忽视的鸿沟，候选生成费用占据主导，门控只能削减后续输入侧的开销。
+就通信量而言，VIB 相对 Full 在三个基准上的广播消息量分别减少 21.14%、30.49% 与 25.59%。然而，GSM8K 与 MATH 记录的总词元减少仅为 4.96% 与 4.42%，HumanEval 的刷新代码沿用旧费用字段，其 3.88% 只能视为历史计数差，不能视为刷新后的完整费用节省（第 4.3 节进一步分解）。消息减少不能代表同比例费用下降；现有聚合数据也不足以判断哪个阶段的费用占据主导。
 
-| 数据集 | 题数 | Vanilla (%) | Full (%) [Wilson 95% CI] | VIB (%) [Wilson 95% CI] | Δ(Full−Vanilla) (pp) | Δ(VIB−Full) (pp) | Δ 95% CI | 广播减少 | 历史词元计数差 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HumanEval | 164 | 93.90 | 92.07 [86.91, 95.31] | 90.24 [84.74, 93.90] | −3.66 | −1.83 | [−6.71, +3.05] | 21.14% | 3.88% |
-| GSM8K | 1319 | 59.29 | 95.30 [94.02, 96.32] | 95.22 [93.93, 96.25] | +35.93 | −0.08 | [−0.83, +0.68] | 30.49% | 4.96% |
-| MATH | 5000 | 46.16 | 78.58 [77.42, 79.70] | 77.66 [76.48, 78.79] | +31.50 | −0.92† | [−1.78, −0.04] | 25.59% | 4.42% |
+**表 1(a)　三种方法的历史准确率（Full、VIB 后附 Wilson 95% 区间）**
 
-**表 1　三种方法的历史表现与通信预算**（†表示配对区间不跨零；MATH 主批次 McNemar 检验 p=0.045，未经多重检验校正；MATH 为保守完整答案匹配率；HumanEval 的 3.88% 为历史词元计数差，不作为完整费用节省；区间跨零不证明等效或非劣效）
+| 数据集 | 题数 | Vanilla (%) | Full (%) [95% CI] | VIB (%) [95% CI] |
+| --- | --- | --- | --- | --- |
+| HumanEval | 164 | 93.90 | 92.07 [86.91, 95.31] | 90.24 [84.74, 93.90] |
+| GSM8K | 1319 | 59.29 | 95.30 [94.02, 96.32] | 95.22 [93.93, 96.25] |
+| MATH | 5000 | 46.16 | 78.58 [77.42, 79.70] | 77.66 [76.48, 78.79] |
 
-![图 1　三种基准上广播消息减少与 Pass@1 差值的权衡（气泡面积表示任务数）](figures/figure3_pareto_bubble.png)
+**表 1(b)　配对准确率差与通信预算（差值单位：百分点）**
 
-关于统计功效需要补充说明：HumanEval 仅 164 题，其配对差值 95% 区间的半宽在 5 个百分点量级，这意味着本文无法排除 5 个百分点以内的真实精度差异；GSM8K 与 MATH 的样本量更大，区间相应更窄，但仍不足以支撑强非劣效主张。因此，表中"精度基本持平"应理解为点估计接近，而非经过检验的等效结论。
+| 数据集 | Full−Vanilla | VIB−Full [95% CI] | 广播减少 | 历史词元计数差 |
+| --- | --- | --- | --- | --- |
+| HumanEval | −1.83 | −1.83 [−6.71, +3.05] | 21.14% | 3.88% |
+| GSM8K | +36.01 | −0.08 [−0.83, +0.68] | 30.49% | 4.96% |
+| MATH | +32.42 | −0.92† [−1.78, −0.04] | 25.59% | 4.42% |
+
+注：†表示配对区间不跨零；MATH 主批次 McNemar 检验 p=0.045，未经多重检验校正；MATH 为保守完整答案匹配率；HumanEval 的 3.88% 为历史词元计数差，不作为完整费用节省；区间跨零不证明等效或非劣效。
+
+![图 2　三种基准上广播消息减少与准确率差值的权衡（气泡面积表示任务数）](figures/figure3_pareto_bubble.png)
+
+关于统计不确定性需要补充说明：HumanEval仅164题，其配对差值95%区间为[−6.71,+3.05]个百分点，仍包含较大精度下降，未建立非劣效；区间半宽不能解释为以零为中心的对称差异范围。GSM8K与MATH的样本量更大，区间相应更窄，但也不自动支持非劣效。点估计接近与经过检验的等效结论应明确区分。
 
 相对历史 Vanilla 而言，Full 在 GSM8K 与 MATH 上分别高 36.01 与 32.42 个百分点，VIB 分别高 35.93 与 31.50 个百分点，而 HumanEval 上没有同样的优势。由于团队使用了更多推理预算，这些差值不能用于隔离多智能体结构本身的收益。
 
@@ -183,7 +220,7 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 **表 4　GSM8K 跨模型迁移（N=200）。门控压缩的是共享上下文而非模型输出：输入词元下降 4.6%–5.2%，补全词元反而上升（DeepSeek +0.45%，Qwen +3.64%），净节省 1.2%–1.7%。该聚合现象与"输出长度反弹"一致，但本身不能证明短上下文导致更长推理。**
 
-表 5 给出三个可解释标量的一次一因素敏感性分析。固定默认值（β_0=3.2、λ=0.08、γ=−0.4）时，三个块中加粗行是同一配置的三次重复，其离散度为精度差 1.00 个百分点、广播减少 0.91 个百分点，属该样本量下的描述性观察，不构成噪声界。15 个网格点中有 11 个相对默认重复均值的偏离落在 ±1 个百分点内，最大偏离为 1.67 个百分点；广播减少则随 β_0 增大而下降（47.6%→7.7%）、随 γ 增大而上升（5.9%→42.3%），λ 在三倍变化范围内只把广播减少从 19.6% 移至 29.2%。这一比较说明主结论对单一参数的小幅扰动不敏感，但固定子集上的单因素实验不能确立非劣效或联合参数稳健性，部署前仍需在独立任务上重新标定。
+表 5 给出三个标量的一次一因素敏感性分析。固定默认值（β_0=3.2、λ=0.08、γ=−0.4）时，三个块中加粗行是同一配置的三次重复，其离散度为精度差 1.00 个百分点、广播减少 0.91 个百分点，属该样本量下的描述性观察，不构成噪声界。15 个网格点中有 11 个相对默认重复均值的偏离落在 ±1 个百分点内，最大偏离为 1.67 个百分点；广播减少则随 β_0 增大而下降（47.6%→7.7%）、随 γ 增大而上升（5.9%→42.3%），λ 在三倍变化范围内把广播减少从 19.6% 移至 29.2%。这些是本次网格的观察，固定子集上的单因素实验不能确立非劣效或联合参数稳健性，部署前仍需在独立任务上重新标定。
 
 | 参数 | 取值 | Δ(VIB−Full) (pp) | 广播减少 | 历史词元计数差 | 是否在 ±1 pp 内 |
 | --- | --- | --- | --- | --- | --- |
@@ -207,15 +244,15 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 ### 4.3 消息数、输入词元与费用的口径审计（RQ3）
 
-本节直接回答 RQ3：三种口径是否一致。答案是否定的，而且差异具有系统性。
+本节直接回答 RQ3：本批次中三种口径并不一致，且一般不能相互替代。
 
 第一，消息数与词元数不同步。表 1 中广播消息减少为 21.14%–30.49%，同一批记录的历史词元计数差却只有 3.88%–4.96%；跨模型观察显示输入侧词元减少 4.58% 与 5.15%，但补全词元反而上升（+0.45% 与 +3.64%），净词元节省仅 1.69% 与 1.20%（表 4）。门控对照还出现方向不一致的情形：随机丢弃的广播减少（31.50%）与 VIB（30.17%）相近，但历史词元计数差为 13.08%，约为 VIB（5.08%）的两倍以上（表 3）。这说明消息条数与词元消耗之间不存在稳定比例，前者受消息数量控制，后者还取决于被保留消息的长度分布。
 
-第二，被保留消息并非均匀抽样。VIB 的目标相关项倾向于保留与题目高度相关的长消息，随机丢弃则按比例均匀丢弃，因此在高压缩率下两者词元曲线分离得更快。这解释了为何"匹配消息预算"的实验仍可能对应不同的上下文长度。
+第二，被保留消息并非均匀抽样。不同策略可能保留不同长度的消息，并改变后续生成和合成输出。当前聚合数据没有隔离长度选择效应，因而不能断言目标相关项偏好长消息；需要逐消息长度分析或固定候选干预才能识别原因。
 
-第三，完整费用尚未测得。本文只使用代理价（输入 0.30 美元/百万词元、输出 1.20 美元/百万词元）做预算控制，该价格不是实付账单；刷新批次沿用了旧词元字段，门控与合成阶段的完整计费流水也未记录。因此本文可报告的口径是"广播消息数显著下降、输入词元小幅下降、完整费用尚未测量"，而不能声称"总费用下降 20%–30%"。
+第三，完整实付费用尚未测得。新增实验使用冻结代理价（输入 0.30 美元/百万词元、输出 1.20 美元/百万词元）控制预算，该价格不是实付账单。历史HumanEval刷新沿用旧词元字段，无法恢复完整费用；后续实验已记录新增请求usage，其中固定候选重放仍不含历史生成费用。300题调度包括本批候选与合成用量，但也不包含编码器计算和完整账单。本文因此按批次报告已知用量与缺失项，不能由广播减少推称总费用下降20%至30%。
 
-这一结论对评估实践有直接影响：若以消息数作为通信收益的代理指标，会系统性地高估门控的经济价值；较稳妥的做法是同时报告消息数、输入词元、输出词元与按实际价目结算的完整费用，并说明各自的可获得性。
+这一结论对评估实践有直接影响：本批次的消息减少率高于记录总词元减少率，但不能据此推断所有门控都会高估经济价值。较稳妥的做法是同时报告消息数、输入词元、输出词元与按实际价目结算的完整费用，并说明各自的可获得性。
 
 ### 4.4 历史正收益与实现缺陷
 
@@ -229,11 +266,39 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 此外，配置取舍实验表明，在相同 5000 题、相同完整答案匹配下，同时开启数学角色权重与推理保护的旧批次为 78.46%/78.32%，差值 −0.14，区间 [−1.04, +0.72]，消息减少 5.06%、词元减少 0.48%；主配置关闭保护时为 78.46%/77.42%，消息减少 25.39%、词元减少 4.21%。可见保护配置以更小的压缩换取接近 Full 的精度，而主配置则以更大的通信节省换取微小的精度代价，二者构成明确的取舍；但由于两批并非固定共同候选实验，不能把差值全部归因为保护机制的因果收益。
 
-### 4.6 讨论、威胁有效性与局限
+### 4.6 生成前调度：叠加准入控制
 
-综合上述结果，本文能够支持的核心结论是：**生成后门控可以在精度基本持平的前提下稳定减少广播消息量，但该收益主要体现为"省通信"而非"提精度"**。VIB 保留了较多的团队效果，历史正收益是真实观察，但复杂门控尚未稳定超越简单规则；这既不证明 VIB 工作没有价值，也不证明恢复某个历史版本就能获得可靠的方法优势。
+本节在独立于1319题主测试集的300题GSM8K训练集子集上，检验生成前跳过能否进一步降低记录用量。该子集未作为1319题主结果的扩样。模型为deepseek-v4-flash，各阶段有效温度均为0，最多两轮，Agent与数学合成的输出上限均为256词元。Full生成并广播全部候选；Post-gate生成全部候选后门控；Fixed trim仅运行首轮；Coverage首轮运行全角色，后续选择历史未覆盖角色并强制保留Solver；Random skip在自身可见历史上计算相同调度规则的保留数量，再随机选择角色。后三种均保留后置VIB门控，不是把同一门控简单移动到生成前。
 
-按照实验效度的四类划分，本文的威胁如下。**构念效度**：以嵌入余弦与 log-sum-exp 代理互信息，代理与"真实冗余"之间没有等价性证明；MATH 的整答案匹配器不能覆盖所有等价写法，未知格式可能漏判。**内部效度**：Full 与 VIB 是分开的随机执行，不共享候选流，故对照为策略级而非同一候选流的因果干预；门控日志不含注意力，无法证明单条消息的因果贡献；参数透传缺陷曾导致温度口径失真。**外部效度**：滚动模型别名使旧产物不可复现；仅三角色团队、两类任务，跨模型证据只有两条；Vanilla 不是等费用对照。**结论效度**：未预注册非劣效界值，多重检验未校正，HumanEval 样本量使区间半宽达 5 个百分点量级，384 题规模的接收端重放进一步限制了统计功效。
+**表6　300题GSM8K生成前调度的记录结果。减少率均相对Full；总词元包括本批候选生成与最终合成。**
+
+| 条件 | 正确/300 | 准确率(%) | 候选数 | 广播数 | 总词元 | 总词元减少 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Full | 282 | 94.00 | 1800 | 1800 | 692515 | — |
+| Post-gate | 286 | 95.33 | 1800 | 1263 | 664770 | 4.01% |
+| Fixed trim | 285 | 95.00 | 900 | 900 | 282220 | 59.25% |
+| Random skip | 282 | 94.00 | 1200 | 1010 | 407017 | 41.23% |
+| Coverage | 283 | 94.33 | 1200 | 1023 | 405924 | 41.38% |
+
+Coverage与Random skip实际均跳过600次角色调用，但广播条数和总词元仍不同，数量匹配不等于等费用。Coverage减Full的准确率差为+0.33个百分点，任务配对bootstrap 95%区间为[−1.00,+1.67]；减Post-gate为−1.00，区间[−2.67,+0.67]；减Random skip为+0.33，区间[−1.00,+1.67]；减Fixed trim为−0.67，区间[−2.33,+1.00]。Post-gate相对Full的点差为+1.33个百分点，并非所有条件均落在±1以内。本文不根据区间跨零声称非劣或等效。
+
+Coverage相对Full的总词元节省为41.38%，而仅后置门控为4.01%；它相对Random skip仅少用0.27%总词元，比Fixed trim多用43.83%。结果支持本批的调用节省，但未显示覆盖度选择的独有质量优势。被跳过候选的生成调用确实未发生，编码器计算与货币账单仍须另计；准确率差异未显著不能证明选择哪些角色没有影响。
+
+### 4.7 固定候选、反馈与评分来源检查
+
+后续重放另取每类24题并排除初始子集ID，但仍来自已见基准。Full、首轮、独立同提示控制和无历史各重复两次，每类192次合成。HumanEval准确率依次为91.67%、95.83%、93.75%、95.83%，MATH为95.83%、91.67%、89.58%、75.00%。Full减首轮的任务配对差值为−4.17和+4.17个百分点，区间分别为[−12.50,0.00]和[0.00,+12.50]。两个方向各由一个任务驱动，不能据此建立讨论停止规则。
+
+固定Full候选的提示词对照中，24题探索所见的简洁提示精度优势，在48题不重叠复验中未复现；复验差值为−1.0417个百分点，区间[−7.2917,+5.2083]。复验输入词元减少64.71%，但这只对应合成阶段，不能当作团队端到端节省。
+
+32题接收端重放中，Full、VIB、数量匹配随机与余弦策略各合成两次，均通过60/64，任务均值准确率均为93.75%。另一个16题真实反馈实验让第二轮读取各策略自己的首轮历史，四策略各32/32通过。该反馈实验总计368次请求，实耗总代理费用为0.0908907美元。按“完整共享首轮＋本策略第二轮＋一次最终合成平均费用”构造的单策略费用，VIB相对Full减少4.8134%，相对随机仅减少0.2807%；这不是各策略重复两次合成的实耗总和。全零任务差导致bootstrap区间退化，不构成总体等效证明。
+
+对真实反馈的128份存档输出进行增强重评时，发布方固定导出源的HumanEval/32参考验收失败，因此原协议候选评分未执行。随后另立本地数值修订协议，通过164个验收参考后重评：Full与VIB各32/32、随机31/32、余弦30/32。VIB减随机为+3.125个百分点，区间[0,+9.375]，精确方向检验p=1。原协议和本地修订结果分开报告，不覆盖原标签，也不冒称官方EvalPlus成绩。
+
+### 4.8 讨论、效度威胁与局限
+
+综合上述结果，生成后门控在已完成批次中减少了广播，但精度差异及其不确定性必须同时报告，不能预设“精度不变”。历史正收益是真实观察，复杂门控尚未稳定超越简单规则；既不能否定全部历史结果，也不能以最好的一次运行替代当前主表。
+
+按照实验效度的四类划分，本文的威胁如下。**构念效度**：嵌入代理与真实冗余没有等价性证明；MATH匹配器不能覆盖所有等价写法。**内部效度**：Full与VIB不共享候选流，门控日志不能证明单条消息的因果贡献；历史参数透传缺陷曾造成温度口径失真，后续修复不改变旧运行。**外部效度**：滚动模型别名限制精确复现，只有三角色团队和有限模型族；Vanilla不是等费用对照。**结论效度**：多数比较没有确认性非劣设计，多重比较仍需审慎；初始重放是两个各24题子集、每集288次合成，后续重放是另两个各24题子集、每集192次合成，共384次，不是384个独立任务。重复调用不增加独立任务覆盖。
 
 由此得到的主要局限包括：团队规模较小（三角色）；任务经反复调参而存在已见偏差；存在事后选择；刷新费用缺失；历史 MBPP 存在参考测试参与早停；未在统一框架下复现 AgentPrune、AgentDropout 等通信裁剪方法的数值结果，因而无法给出同类方法的直接对比。这些局限意味着，区间跨零不能视作无损，显著负差也不能脱离评分覆盖与配置差异而作普遍结论。
 
@@ -241,41 +306,41 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 ## 5 结论
 
-本文围绕"多智能体大语言模型团队需要多少通信"这一问题，构建了统一的实证评测框架，并以信息瓶颈启发的轻量门控策略 VIB-Sparse 作为复杂门控的代表进行系统的实证评估。结果表明，门控能够在三个主基准上以较小的精度代价换取 21%–31% 的广播消息节省，但总词元节省远小于消息数下降（输入词元仅降 4%–5%，净词元 1%–2%），且简单门控在匹配预算下与 VIB 表现接近。据此，本文给出两点结论：其一，通信收益的度量必须区分消息数、输入词元与完整费用三个层次，以消息数匹配替代费用匹配会高估门控价值；其二，由于候选生成成本在门控前已经发生，生成后门控存在结构性精度天花板，其价值在于节省通信而非带来独有精度优势。这一结论对多智能体系统的协议设计与评估具有直接参考意义。后续工作应优先修复费用关联与可复现性，将门控前移到候选生成之前以同时争取精度与成本收益，开展固定候选流的单因素对照实验，并引入预算受限的等费用验证与预注册的非劣效界值，以在更可靠的基础上刻画通信与精度的真实权衡。
+三个主基准显示，生成后门控减少21.14%至30.49%的广播，准确率点差为−1.83至−0.08个百分点；GSM8K与MATH记录总词元分别减少4.96%和4.42%，HumanEval刷新批次的完整费用不可得。另一个300题实验中，覆盖度调度叠加后置门控相对Full节省41.38%总词元，但未证实精度非劣或优于数量匹配随机跳过。生成后过滤不能追回已发生的费用，这一成本边界不构成准确率上限。固定候选提示词、接收端与前置调度实验已完成；后续仍需在独立任务和等实际支出条件下比较强单智能体与通信策略，不能用相同消息数量替代该验证。
 
 ---
 
 ## 参考文献
 
-[1] Qian C, Liu W, Liu H, et al. ChatDev: Communicative Agents for Software Development[C]//Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL 2024), Long Papers. 2024.
+[1] Qian C, Liu W, Liu H, et al. ChatDev: Communicative Agents for Software Development[C]//Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL 2024), Long Papers. 2024: 15174-15186.
 
 [2] Hong S, Zhuge M, Chen J, et al. MetaGPT: Meta Programming for a Multi-Agent Collaborative Framework[J]. arXiv preprint arXiv:2308.00352, 2023.
 
 [3] Huang D, Zhang J M, Luck M, et al. AgentCoder: Multi-Agent-based Code Generation with Iterative Testing and Optimisation[J]. arXiv preprint arXiv:2312.13010, 2023.
 
-[4] Yang J, Jimenez C E, Wettig A, et al. SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering[C]//Advances in Neural Information Processing Systems (NeurIPS). 2024.
+[4] Yang J, Jimenez C E, Wettig A, et al. SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering[C]//Advances in Neural Information Processing Systems (NeurIPS). 2024, 37: 50528-50652.
 
 [5] Wang X, Li B, Song Y, et al. OpenDevin: An Open Platform for AI Software Developers as Generalist Agents[J]. arXiv preprint arXiv:2407.16741, 2024.
 
-[6] 董益宏, 姜雪, 钱家如, 等. 基于大语言模型智能体的代码生成综述[J]. 软件学报, 2026, 37(8): 3089-3115.
+[6] Dong YH, Jiang X, Qian JR, et al. Survey on Code Generation with LLM-based Agents[J]. Ruan Jian Xue Bao/Journal of Software, 2026, 37(8): 3089-3115 (in Chinese).
 
 [7] Liu Z, Zhang Y, Li P, et al. Dynamic LLM-Agent Network: An LLM-agent Collaboration Framework with Agent Team Optimization[J]. arXiv preprint arXiv:2310.02170, 2023.
 
-[8] Jiang H, Wu Q, Lin C Y, et al. LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models[C]//Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP). 2023: 5097-5110.
+[8] Jiang H, Wu Q, Lin C Y, et al. LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models[C]//Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP). 2023: 13358-13376.
 
 [9] Zhang G, Yue Y, Li Z, et al. Cut the Crap: An Economical Communication Pipeline for LLM-based Multi-Agent Systems[J]. arXiv preprint arXiv:2410.02506, 2024.
 
 [10] Wang Z, Wang Y, Liu X, et al. AgentDropout: Dynamic Agent Elimination for Token-Efficient and High-Performance LLM-Based Multi-Agent Collaboration[C]//Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics. 2025: 24013-24035.
 
-[11] 陈荣敏, 郭大波, 吴宏坤, 等. 多智能体深度强化学习通信七维度综述[J]. 计算机科学与探索, 2026, 20(6): 1606-1626.
+[11] Chen RM, Guo DB, Wu HK, et al. A seven-dimensional survey of communication in multi-agent deep reinforcement learning[J]. Journal of Frontiers of Computer Science and Technology, 2026, 20(6): 1606-1626 (in Chinese).
 
-[12] 李方昱, 刘金溢, 孙浩源, 等. 具有指数图信息通信的大规模情境多智能体强化学习[J]. 自动化学报, 2026, 52(6): 1304-1318.
+[12] Li FY, Liu JY, Sun HY, et al. Large-scale Episodic Multi-agent Reinforcement Learning With Exponential Graph Information Communication[J]. Acta Automatica Sinica, 2026, 52(6): 1304-1318 (in Chinese).
 
 [13] Tishby N, Zaslavsky N. Deep Learning and the Information Bottleneck Principle[C]//IEEE Information Theory Workshop (ITW). 2015.
 
 [14] Alemi A A, Fischer I, Dillon J V, et al. Deep Variational Information Bottleneck[C]//International Conference on Learning Representations (ICLR). 2017.
 
-[15] 高兵, 张哲婕, 邹启杰, 等. 基于深度强化学习和信息论的多智能体通信方法[J]. 航空学报, 2024, 45(18): 329862.
+[15] Gao B, Zhang ZJ, Zou QJ, et al. Multi-agent communication cooperation based on deep reinforcement learning and information theory[J]. Acta Aeronautica et Astronautica Sinica, 2024, 45(18): 329862 (in Chinese).
 
 [16] Wang B, Wang S, Cheng Y, et al. InfoBERT: Improving Robustness of Language Models from an Information Theoretic Perspective[C]//International Conference on Learning Representations (ICLR). 2021.
 
@@ -283,20 +348,38 @@ U(M) = β_t · S(M, G) − R_adj(M)
 
 [18] Zhang H, Cui Z, Chen J, et al. Stop Overvaluing Multi-Agent Debate — We Must Rethink Evaluation and Embrace Model Heterogeneity[J]. arXiv preprint arXiv:2502.08788, 2025.
 
-[19] 马杰, 张瀚驰, 渠宁, 等. 基于多智能体辩论的图文交织生成方法[J]. 计算机研究与发展, 2026, 63(9): 2264-2284.
+[19] Ma J, Zhang HC, Qu N, et al. Interleaved Text-Image Generation Method Based on Multi-Agent Debate[J]. Journal of Computer Research and Development, 2026, 63(9): 2264-2284 (in Chinese).
 
 [20] Xiao G, Tian Y, Chen B, et al. Efficient Streaming Language Models with Attention Sinks[J]. arXiv preprint arXiv:2309.17453, 2023.
 
 [21] Chen H, Pasunuru R, Weston J, et al. Walking Down the Memory Maze: Beyond Context Limit through Interactive Reading[J]. arXiv preprint arXiv:2310.05029, 2023.
 
-[22] Chen M, Tworek J, Jun H, et al. Evaluating Large Language Models Trained on Code[J]. arXiv preprint arXiv:2107.03374, 2021.
+[22] Li S, Abdelmoniem A M, Wang S. ProgRouter: Online Progress-Guided Orchestration for Multi-Agent LLM Workflows under Quality-Cost Tradeoffs[C]//Findings of the Association for Computational Linguistics: EMNLP 2026. 2026: 3272-3287.
 
-[23] Austin J, Odena A, Nye M, et al. Program Synthesis with Large Language Models[J]. arXiv preprint arXiv:2108.07732, 2021.
+[23] Feng Y, Xu Z, Hu X, et al. PEAR: Permutation-Equivariant Adaptive Routing Multi-Agent Debate[C]//Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing. 2026: 48076-48103.
 
-[24] Cobbe K, Kosaraju V, Bavarian M, et al. Training Verifiers to Solve Math Word Problems[J]. arXiv preprint arXiv:2110.14168, 2021.
+[24] Chen M, Tworek J, Jun H, et al. Evaluating Large Language Models Trained on Code[J]. arXiv preprint arXiv:2107.03374, 2021.
 
-[25] Hendrycks D, Burns C, Kadavath S, et al. Measuring Mathematical Problem Solving with the MATH Dataset[J]. arXiv preprint arXiv:2103.03946, 2021.
+[25] Austin J, Odena A, Nye M, et al. Program Synthesis with Large Language Models[J]. arXiv preprint arXiv:2108.07732, 2021.
 
----
+[26] Cobbe K, Kosaraju V, Bavarian M, et al. Training Verifiers to Solve Math Word Problems[J]. arXiv preprint arXiv:2110.14168, 2021.
 
-*基金项目：无。作者简介：屈占祥，独立研究者，研究方向为大语言模型多智能体系统与稀疏通信。投稿系统中作者简介栏目的出生年、性别、学历等字段，请按期刊要求另行填写。*
+[27] Hendrycks D, Burns C, Kadavath S, et al. Measuring Mathematical Problem Solving with the MATH Dataset[J]. arXiv preprint arXiv:2103.03946, 2021.
+
+[28] Reimers N, Gurevych I. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks[C]//Proceedings of EMNLP-IJCNLP. 2019: 3982-3992.
+
+## 附中文参考文献
+
+[6] 董益宏, 姜雪, 钱家如, 等. 基于大语言模型智能体的代码生成综述. 软件学报, 2026, 37(8): 3089-3115.
+
+[11] 陈荣敏, 郭大波, 吴宏坤, 等. 多智能体深度强化学习通信七维度综述. 计算机科学与探索, 2026, 20(6): 1606-1626.
+
+[12] 李方昱, 刘金溢, 孙浩源, 等. 具有指数图信息通信的大规模情境多智能体强化学习. 自动化学报, 2026, 52(6): 1304-1318.
+
+[15] 高兵, 张哲婕, 邹启杰, 等. 基于深度强化学习和信息论的多智能体通信方法. 航空学报, 2024, 45(18): 329862.
+
+[19] 马杰, 张瀚驰, 渠宁, 等. 基于多智能体辩论的图文交织生成方法. 计算机研究与发展, 2026, 63(9): 2264-2284.
+
+## 作者简介
+
+屈占祥，男，1992年生，郑州大学计算机科学与技术专业本科毕业，现就职于天翼数字生活科技有限公司。主要研究方向为大语言模型多智能体系统与稀疏通信。ORCID：0009-0000-0137-9751。无外部资助，作者声明不存在利益冲突。
