@@ -12,7 +12,7 @@
       2467,
       2415,
       3461,
-      3393,
+      3394,
       4164
     ],
     "replacement_characters": 0
@@ -22,17 +22,17 @@
     "out_of_page_blocks": [],
     "text_lengths": [
       2636,
-      2052,
-      1634,
-      1699,
+      2078,
+      1590,
+      1894,
       1157,
       916,
-      1452,
-      1700,
-      2303,
-      1964,
-      4742,
-      826
+      1038,
+      1638,
+      2103,
+      2127,
+      3418,
+      2915
     ],
     "replacement_characters": 0
   },
@@ -88,7 +88,7 @@
   "cjc_abstract_whitespace_words": 481,
   "docx": {
     "tables": 7,
-    "images": 2,
+    "images": 3,
     "equations": 6,
     "width_cm": 18.415,
     "height_cm": 25.99972222222222
